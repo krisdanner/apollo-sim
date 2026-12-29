@@ -2,6 +2,8 @@
 
 Opere o painel DSKY e acompanhe a descida do módulo lunar Eagle em uma simulação 2D para Windows. O painel conversa por TCP com o **yaAGC** executando o **Luminary 099**, software de voo do módulo lunar da Apollo 11. O modelo de voo em Python simula a etapa vertical final a partir de 180 metros.
 
+**[Manual de operação em PDF](docs/manual-de-operacao.pdf)** · Instalação, painel DSKY, exercício de pouso manual e diagnóstico de problemas.
+
 ![Painel DSKY e instrumentos da descida do Eagle](painel.png)
 
 ## Instalação
