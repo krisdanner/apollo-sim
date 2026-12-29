@@ -25,7 +25,10 @@ flags=(-std=gnu11 -O2 -static -DALLOW_BSUB '-DNVER="2026-12-07"')
     # Inserir a saída de empuxo apenas na cópia usada para a compilação.
     awk '/^ChannelOutput \(/ {found=1}
          /^#include "agc_engine.h"/ {print; print "#include \"trainer.inc\""; next}
-         /static int SocketInterlace =/ {print "  if (State == &trainer) return 0;"}
+         /static int SocketInterlace =/ {
+           print "  if (State == &trainer) return 0;"
+           print "  observe_v37(State);"
+         }
          /UnprogrammedIncrement \(State, Channel, Value\)/ {
            print "  if (active == 66 && Channel == 0237 && Value == 0) ++pipa_count;"
            print "  if (active == 66 && Channel == 0240) lateral_count += Value == 2 ? -1 : 1;"

@@ -109,6 +109,8 @@ class Panel:
         self.rod = None
         self.samples = self.trainer = 0
         self.failed = False
+        self.program = None
+        self.training_v37 = True
 
     def read(self, sock):
         while select.select([sock], [], [], 0)[0]:
@@ -142,6 +144,10 @@ class Panel:
             self.ch163 = v
         elif ch == 0o140:
             self.trainer = v
+        elif ch == 0o155 and v & 0o40000 and self.training_v37:
+            code = f"P{v & 0o37777:02d}"
+            if code in SCENARIOS:
+                self.program = code
         elif ch == 0o156:
             self.rod = (v - 32767 if v & 16384 else v) / 1000
         elif ch == 0o157:
@@ -414,7 +420,7 @@ def segment(s, x, y, digit):
              (x+a+(0 if vertical else 14), y+b+(13 if vertical else 0)), 4)
 
 
-def draw_panel(s, p, pressed):
+def draw_panel(s, p, pressed, phase):
     box(s, "#515e69", (24, 83, 502, 650), border_radius=14)
     box(s, "#79838a", (24, 83, 502, 650), 2, 14)
     for x in (42, 508):
@@ -429,6 +435,10 @@ def draw_panel(s, p, pressed):
         text(s, name, r.center, 13, INK if on else "#99a5ac")
     box(s, "#06130f", (265, 134, 239, 333), border_radius=8)
     off = p.ch163 & 512
+    # Never cover a program or lamp test actually driven by Luminary.
+    show_phase = p.training_v37 and not off and p.digits[:2] == [" ", " "]
+    if show_phase:
+        text(s, "SIM", (391,189), 13, GOLD, mono=True)
     text(s, "COMP", (320, 168), 17, GREEN if p.ch11 & 2 else "#365748")
     text(s, "ACTY", (320, 191), 17, GREEN if p.ch11 & 2 else "#365748")
     for j, (label, x, y) in enumerate((("PROG", 449, 154), ("VERB", 320, 226), ("NOUN", 449, 226))):
@@ -436,6 +446,8 @@ def draw_panel(s, p, pressed):
         text(s, label, (x,y-1), 14, INK)
         for k in range(2):
             d = " " if off or (j and p.ch163 & 32) else p.digits[2*j+k]
+            if j==0 and show_phase:
+                d = phase[k+1]
             segment(s, x-26+32*k, y+18, d)
     for j in range(3):
         y = 301 + 55*j
@@ -450,7 +462,10 @@ def draw_panel(s, p, pressed):
             segment(s, 340+k*32, y, " " if off else p.digits[6+j*5+k])
     for name, rect in BUTTONS.items():
         button(s, rect, name, name in pressed)
-    text(s, "TESTE DE LUZES     VERB   3   5   ENTR", (275, 705), 15, WHITE, mono=True)
+    text(s, "V37 ENTR XX ENTR   •   " + ("TREINO" if p.training_v37 else "ROM") + "   •   F3",
+         (275,695),16,WHITE,mono=True)
+    text(s, "Reinicia cenário: 00  63  64  66  67" if p.training_v37 else "Seleção original do Luminary",
+         (275,716),14,WHITE)
 
 
 BUTTONS = {}
@@ -677,6 +692,8 @@ def run(s, sky, sock, scenario="P00"):
     while True:
         dt = clamp(clock.tick(60)/1000,.0001,.1)
         panel.read(sock)
+        if panel.program is not None:
+            return panel.program
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return False
@@ -701,25 +718,33 @@ def run(s, sky, sock, scenario="P00"):
             else:
                 if event.key == pg.K_ESCAPE:
                     return False
+                if event.key == pg.K_F3:
+                    panel.training_v37 = not panel.training_v37
+                    continue
                 key = {pg.K_F2:"NOVO VOO", pg.K_SPACE:"INICIAR", pg.K_KP_ENTER:"ENTR",
                        pg.K_UP:"MAIS",pg.K_DOWN:"MENOS"}.get(
                     event.key, aliases.get(event.unicode.lower(), event.unicode))
             if key in BUTTONS:
-                sequence.clear()
                 held["mouse" if mouse else event.key] = key
-                sock.sendall(masked(0o32, 0o20000, 0) if key=="PRO" else masked(0o15,31,KEYS[key]))
+                if key=="PRO":
+                    sock.sendall(masked(0o32, 0o20000, 0))
+                else:
+                    # PINBALL handles one key interrupt at a time. Preserve
+                    # rapid clicks, including repeated digits such as 66.
+                    sequence.append(key)
+                    next_key=max(next_key,ready)
             elif key == "NOVO VOO":
                 return scenario
             elif key in SCENARIOS:
                 return key
-            elif key=="MONITOR":
+            elif key=="MONITOR" and not sequence:
                 sequence=["VERB","1","6","NOUN","6","0","ENTR"]
                 next_key=max(ready,time.monotonic())
             elif key:
                 flight.command(key,panel)
         if sequence and time.monotonic()>=next_key:
             sock.sendall(masked(0o15,31,KEYS[sequence.pop(0)]))
-            next_key=time.monotonic()+.22
+            next_key=time.monotonic()+.14
         keys = pg.key.get_pressed()
         if flight.hold and flight.state in ("DESCIDA","PRONTO"):
             flight.angle=clamp(flight.angle+dt*16*(keys[pg.K_RIGHT]-keys[pg.K_LEFT]),-25,25)
@@ -735,7 +760,7 @@ def run(s, sky, sock, scenario="P00"):
         circle(s,GREEN,(1299,37),5)
         text(s,"yaAGC   •   TCP 19697   /   LUMINARY 099", (W-24,37),15,GREEN,"midright",True)
         line(s,EDGE,(24,66),(W-24,66))
-        draw_panel(s, panel, held.values())
+        draw_panel(s, panel, held.values(), flight.phase)
         draw_flight(s, sky, flight, panel, pg.time.get_ticks()/1000)
         window = pg.display.get_surface()
         area = viewport()

@@ -6,6 +6,27 @@ static agc_t trainer;
 static int pipa_count, lateral_count;
 static int drive, clicks, active;
 
+// Observe V37 only after PINBALL's MMCHANG has accepted both digits and
+// the final ENTR. At 04,2041 the TS MMNUMBER at 04,2040 has completed.
+// The CPU continues normally; only the training client maps these events.
+static void observe_v37(agc_t *s)
+{
+  static int reported;
+  int16_t *r = s->Erasable[0];
+  if (r[RegZ] != 02041 || r[RegFB] != (04 << 10))
+    {
+      reported = 0;
+      return;
+    }
+  if (!reported && getenv("APOLLO_SIM_DPS") && s->Fixed[4][040] == 054775)
+    {
+      reported = 1;
+      int program = s->Erasable[1][0375]; // MMNUMBER = 0775
+      if (program >= 0 && program <= 99)
+        ChannelOutput(s, 0155, 040000 | program);
+    }
+}
+
 static int signed15(int v) { return v & 040000 ? v - 077777 : v; }
 static int word15(int v) { return v < 0 ? 077777 + v : v; }
 

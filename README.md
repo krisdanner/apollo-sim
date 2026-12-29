@@ -8,7 +8,7 @@ Opere o DSKY e pilote o Eagle em uma simulação 2D para Windows. No treino **P6
 
 ## Instalação
 
-**Atualização de versões anteriores:** feche o simulador e execute novamente `bash build.sh` no terminal UCRT64, dentro da pasta do projeto. O treino P66 depende da nova extensão do yaAGC.
+**Atualização de versões anteriores:** feche o simulador e execute novamente `bash build.sh` no terminal UCRT64, dentro da pasta do projeto. A seleção pelo DSKY e o treino P66 dependem da extensão do yaAGC.
 
 Ambiente testado: Windows x64, Python 3.12, Pygame 2.6.1 e [MSYS2 UCRT64](https://www.msys2.org/). Instale o [Python 3.12](https://www.python.org/downloads/windows/) e o MSYS2 antes de começar.
 
@@ -35,6 +35,12 @@ python3.12 .\apollo_sim.py
 ```
 
 Se sua instalação usa o inicializador `py`, substitua `python3.12` por `py -3.12`. O simulador abre e fecha seu próprio processo yaAGC. A porta TCP `19697` precisa estar livre.
+
+## Selecionar um cenário pelo DSKY
+
+Em **TREINO**, clique em `VERB 3 7 ENTR 6 6 ENTR` ou digite `V 3 7 Enter 6 6 Enter`. Substitua `66` por `00`, `63`, `64` ou `67` para escolher outra fase. O último `ENTR` **reinicia o voo e o emulador**, assim como clicar no cenário no topo. Aguarde `PRONTO` e pressione **Espaço**. Para trocar entre controle manual e automático sem perder altitude e velocidade, use `THROTTLE` no painel direito.
+
+**F3** alterna a interpretação de `V37` entre **TREINO** e **ROM** até reiniciar o cenário. Em ROM, a seleção segue as regras do Luminary sem carregar cenários. P00 e P63 admitem seleção direta; P64, P66 e P67 dependem de transições de voo e podem gerar `OPR ERR` se solicitados diretamente. Para explorar programas nativos, use o cenário P00 e pressione F3. Os demais números ficam a cargo do Luminary em ambos os modos.
 
 ## Pouso com o Luminary
 
@@ -86,7 +92,7 @@ O DSKY aceita cliques e atalhos: `V` VERB, `N` NOUN, `C` CLR, `P` PRO, `K` KEY R
 
 O modo **AGC direto em P00** começa com o computador recém-inicializado. Sem uma sequência de ignição, o Eagle cai em queda livre. Para experimentar a malha de controle do Luminary, escolha **P66** no topo.
 
-Os botões Pxx identificam **cenários didáticos**, independentes do `PROG` exibido pelo computador principal. O simulador mantém o teclado e o display sob controle do Luminary. Durante o treino, envia dados ao espaço de memória dos NOUNs 60, 63, 66 e 67. Evite iniciar outros programas de missão nesse contexto, pois eles podem reutilizar esses endereços.
+Os botões Pxx identificam **cenários didáticos**. Quando o computador deixa `PROG` em branco, o indicador dourado `SIM` identifica o número do cenário exibido ali pelo simulador. Uma indicação da ROM tem prioridade. Durante o treino, o simulador envia dados ao espaço de memória dos NOUNs 60, 63, 66 e 67. Evite iniciar outros programas de missão nesse contexto, pois eles podem reutilizar esses endereços.
 
 Em `trainer.inc`, uma instância isolada da CPU usa a mesma ROM para executar `DESCBITS`, `RODCOMP` e o trecho de `THROTTLE` até a escrita do canal 014. O simulador fornece o estado a cada ciclo de um segundo e preserva a meta entre ciclos. Os endereços dependem da ROM verificada por `build.sh`. `FALHA P66` interrompe o exercício se o controle deixar de responder.
 
@@ -96,12 +102,14 @@ Os pacotes de quatro bytes seguem `FormIoPacket` em [`agc_utilities.c`](https://
 
 - `010`, `011` e `0163`: dígitos, sinais e luzes do DSKY; `015` e `032`: teclado e PRO.
 - `016`: bits 6 e 7 do seletor ROD. `0237` e `0240`: pulsos dos acelerômetros X e Y, com resolução de 1 cm/s.
-- `0140` a `0157`: extensão de treino para condições iniciais, sensores, sincronização e resposta do controlador. O radar atende às seleções de pouso no canal `013` por `RNRAD`.
+- `0140` a `0157`: extensão de treino para condições iniciais, sensores, sincronização e resposta do controlador. `0155` comunica o número confirmado em `MMNUMBER` na entrada de `V37`, depois da validação dos dois dígitos pelo PINBALL. O radar atende às seleções de pouso no canal `013` por `RNRAD`.
 - `011`: comandos de ligar e desligar o motor. A extensão local `dps.inc` envia pelo canal `0164` os pulsos do registro `THRUST` (`055`) quando o bit 4 de `014` aciona o controle. O simulador ativa essa extensão com `APOLLO_SIM_DPS=1`.
 
 ## Verificação
 
 Com o simulador fechado, rode `python3.12 test_flight.py` na pasta do projeto. O teste inicia o yaAGC, verifica `V16N60`, exercita os dois sentidos do comando ROD e simula pousos em tempo acelerado desde P66 e P63.
+
+Em seguida, `python3.12 test_dsky.py` testa a seleção de cenários com eventos de mouse e teclado na interface Pygame conectada ao yaAGC, incluindo entrada incompleta, código sem cenário e modo ROM.
 
 ## Créditos e licença
 
