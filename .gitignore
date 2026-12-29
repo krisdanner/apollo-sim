@@ -1,0 +1,10 @@
+/.virtualagc/
+/yaAGC/
+/yaYUL/
+/Luminary099/
+__pycache__/
+.venv/
+*.exe
+*.bin
+*.symtab
+*.lst
