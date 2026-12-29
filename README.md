@@ -1,12 +1,14 @@
 # Apollo Sim — Apollo 11
 
-Opere o painel DSKY e acompanhe a descida do módulo lunar Eagle em uma simulação 2D para Windows. O painel conversa por TCP com o **yaAGC** executando o **Luminary 099**, software de voo do módulo lunar da Apollo 11. O modelo de voo em Python simula a etapa vertical final a partir de 180 metros.
+Opere o DSKY e pilote o Eagle em uma simulação 2D para Windows. No treino **P66**, as rotinas do **Luminary 099** executadas pelo **yaAGC** calculam a variação do empuxo. O simulador fornece os sensores, a dinâmica do veículo e as condições iniciais.
 
-**[Manual de operação em PDF](docs/manual-de-operacao.pdf)** · Instalação, painel DSKY, exercício de pouso manual e diagnóstico de problemas.
+**[Manual de operação em PDF](docs/manual-de-operacao.pdf)** · Instalação, DSKY, pilotagem, treino P66 e diagnóstico.
 
 ![Painel DSKY e instrumentos da descida do Eagle](painel.png)
 
 ## Instalação
+
+**Atualização de versões anteriores:** feche o simulador e execute novamente `bash build.sh` no terminal UCRT64, dentro da pasta do projeto. O treino P66 depende da nova extensão do yaAGC.
 
 Ambiente testado: Windows x64, Python 3.12, Pygame 2.6.1 e [MSYS2 UCRT64](https://www.msys2.org/). Instale o [Python 3.12](https://www.python.org/downloads/windows/) e o MSYS2 antes de começar.
 
@@ -34,7 +36,24 @@ python3.12 .\apollo_sim.py
 
 Se sua instalação usa o inicializador `py`, substitua `python3.12` por `py -3.12`. O simulador abre e fecha seu próprio processo yaAGC. A porta TCP `19697` precisa estar livre.
 
-## Primeiro voo
+## Pouso com o Luminary
+
+1. Clique em **P66** no topo. Cada botão de cenário reinicia o emulador. O Eagle começa a 60 m, a −1,50 m/s, com o motor já regulado para o peso inicial.
+2. Clique em **V16 N60** e aguarde o DSKY. O atalho envia as sete teclas reais. R1 e R2 mostram as velocidades horizontal e vertical em décimos de pé/s, R3 a altitude em pés. Na partida, `−00049` significa −4,9 pés/s e `+00197` corresponde a 60 m.
+3. Pressione **Espaço**. Cada toque em **↑** soma 1 pé/s à velocidade vertical desejada, freando a descida. **↓** subtrai 1 pé/s e acelera a descida. Observe a meta, o valor confirmado pelo Luminary e o contador `RODCOMP`. A resposta é calculada uma vez por segundo. Uma meta positiva comanda subida.
+4. Em **HOLD**, use **← →** para inclinar até 25°. Soltar a tecla mantém a inclinação. Clique em **HOLD** para passar a **AUTO** e frear o deslocamento lateral. Para pousar suavemente, mantenha até 2 m/s na vertical, 1 m/s na horizontal e 10° de inclinação.
+
+| Cenário | Condições e controle |
+| --- | --- |
+| P00 | Painel clássico, 180 m, modos LOCAL, MANUAL ou AGC direto. |
+| P63 | Frenagem local a partir de 1.350 m. Passa a P64 aos 280 m. |
+| P64 | Aproximação local. Passa ao treino P66 aos 60 m. |
+| P66 | Controle da velocidade vertical pelo Luminary. **ROD** volta a esse controle após pilotagem manual. |
+| P67 | Potência manual a partir de 35 m. Segure **↑ ↓** para variar o empuxo. |
+
+**Comandos do painel inferior:** `PGNS` alterna com uma reserva manual simplificada. `RADAR` habilita as medições de baixa escala e a correção de altitude. `STOP` corta o motor e transfere para manual. Desarmar também corta o motor. Para religar, arme, pressione `START` e selecione `ROD` se desejar. `ABORT` executa uma recuperação local com empuxo máximo até atingir +3 m/s, se houver combustível e altura suficientes. **F2** ou **NOVO VOO** recarrega o cenário escolhido inicialmente.
+
+## Painel clássico (P00)
 
 1. Aguarde o DSKY iniciar. Os visores podem começar apagados. Clique em **VERB → 3 → 5 → ENTR** para testar as luzes e os dígitos.
 2. Selecione **LOCAL** e pressione **Espaço**. Acompanhe a velocidade vertical e o combustível até o contato com o solo.
@@ -50,13 +69,24 @@ O DSKY aceita cliques e atalhos: `V` VERB, `N` NOUN, `C` CLR, `P` PRO, `K` KEY R
 
 ## Integração e limites
 
-O modo AGC começa com o computador recém-inicializado. **Sem uma sequência de ignição, o Eagle cai em queda livre.** A simulação não fornece o estado orbital, os dados de missão nem o radar de pouso necessários para reproduzir a descida histórica autônoma. A trajetória é vertical, com o eixo X alinhado para cima e gravidade de 1,62 m/s².
+O modo **AGC direto em P00** começa com o computador recém-inicializado. Sem uma sequência de ignição, o Eagle cai em queda livre. Para experimentar a malha de controle do Luminary, escolha **P66** no topo.
+
+Os botões Pxx identificam **cenários didáticos**, independentes do `PROG` exibido pelo computador principal. O simulador mantém o teclado e o display sob controle do Luminary. Durante o treino, envia dados ao espaço de memória dos NOUNs 60, 63, 66 e 67. Evite iniciar outros programas de missão nesse contexto, pois eles podem reutilizar esses endereços.
+
+Em `trainer.inc`, uma instância isolada da CPU usa a mesma ROM para executar `DESCBITS`, `RODCOMP` e o trecho de `THROTTLE` até a escrita do canal 014. O simulador fornece o estado a cada ciclo de um segundo e preserva a meta entre ciclos. Os endereços dependem da ROM verificada por `build.sh`. `FALHA P66` interrompe o exercício se o controle deixar de responder.
+
+As condições de partida e os parâmetros de controle são de treino. P63, P64, o controle de atitude, a reserva e o aborto são aproximações locais. O modelo usa gravidade constante de 1,62 m/s², dois eixos de translação, uma inclinação, PIPAs quantizados e radar idealizado. A missão orbital completa, o AGS e os programas históricos de aborto ficam fora do escopo.
 
 Os pacotes de quatro bytes seguem `FormIoPacket` em [`agc_utilities.c`](https://github.com/virtualagc/virtualagc/blob/dc35db46d8a36929679067a36a90b3b125bf47c3/yaAGC/agc_utilities.c): `00uccccc 01cccvvv 10vvvvvv 11vvvvvv`. `u` marca uma máscara, `c` codifica o canal e `v` o valor de 15 bits. Os canais abaixo estão em octal.
 
 - `010`, `011` e `0163`: dígitos, sinais e luzes do DSKY; `015` e `032`: teclado e PRO.
-- `0237`: incrementos de PIPAX, um pulso por centímetro por segundo de velocidade adquirido pelo empuxo.
+- `016`: bits 6 e 7 do seletor ROD. `0237` e `0240`: pulsos dos acelerômetros X e Y, com resolução de 1 cm/s.
+- `0140` a `0157`: extensão de treino para condições iniciais, sensores, sincronização e resposta do controlador. O radar atende às seleções de pouso no canal `013` por `RNRAD`.
 - `011`: comandos de ligar e desligar o motor. A extensão local `dps.inc` envia pelo canal `0164` os pulsos do registro `THRUST` (`055`) quando o bit 4 de `014` aciona o controle. O simulador ativa essa extensão com `APOLLO_SIM_DPS=1`.
+
+## Verificação
+
+Com o simulador fechado, rode `python3.12 test_flight.py` na pasta do projeto. O teste inicia o yaAGC, verifica `V16N60`, exercita os dois sentidos do comando ROD e simula pousos em tempo acelerado desde P66 e P63.
 
 ## Créditos e licença
 

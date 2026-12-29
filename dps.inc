@@ -1,3 +1,9 @@
+  if (State == &trainer)
+    {
+      if (Channel == 014 && (Value & 010))
+        drive = State->Erasable[0][055] & 077777;
+      return;
+    }
   // Optional LM peripheral for apollo_sim.py. Luminary writes a signed
   // pulse count to THRUST before enabling the drive on channel 14, bit 4.
   // Transfer the burst at once; the peripheral models the actuator slew.

@@ -24,6 +24,14 @@ flags=(-std=gnu11 -O2 -static -DALLOW_BSUB '-DNVER="2026-12-07"')
     cd "$src/yaAGC"
     # Inserir a saída de empuxo apenas na cópia usada para a compilação.
     awk '/^ChannelOutput \(/ {found=1}
+         /^#include "agc_engine.h"/ {print; print "#include \"trainer.inc\""; next}
+         /static int SocketInterlace =/ {print "  if (State == &trainer) return 0;"}
+         /UnprogrammedIncrement \(State, Channel, Value\)/ {
+           print "  if (active == 66 && Channel == 0237 && Value == 0) ++pipa_count;"
+           print "  if (active == 66 && Channel == 0240) lateral_count += Value == 2 ? -1 : 1;"
+         }
+         /^[[:space:]]*WriteIO \(State, Channel, Value\);/ {print; print "  training_input(State, Channel, Value);"; next}
+         /State->Erasable.*RegRNRAD.*012345/ {print "  training_radar(State);"}
          {print}
          found && /extern int DebugMode;/ {print "#include \"dps.inc\""; n++; found=0}
          END {if(n!=1) exit 1}' SocketAPI.c > SocketAPI-sim.c
@@ -38,6 +46,8 @@ flags=(-std=gnu11 -O2 -static -DALLOW_BSUB '-DNVER="2026-12-07"')
     cd "$src/Luminary099"
     "$root/yaYUL/yaYUL.exe" --unpound-page MAIN.agc > MAIN.agc.lst
     test "$(wc -c < MAIN.agc.bin)" -eq 73728
+    # trainer.inc calls routines by address. A different rope is not compatible.
+    echo "1f5326e038de5b741b2f27b01ec949dbd688cf1906994e997402587c8628f40e  MAIN.agc.bin" | sha256sum -c -
     cp MAIN.agc.bin "$root/Luminary099/Luminary099.bin"
     cp MAIN.agc.symtab "$root/Luminary099/Luminary099.symtab"
 )
