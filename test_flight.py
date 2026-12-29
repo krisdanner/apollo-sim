@@ -1,6 +1,27 @@
 """Testes com a ROM e o executável locais. Execute: python3.12 test_flight.py"""
 import time
-from apollo_sim import Flight, Panel, emulator, masked, KEYS
+from apollo_sim import Flight, Panel, emulator, masked, KEYS, switch_action
+
+
+def console():
+    f, p = Flight("P66"), Panel()
+    def click(key):
+        command, _ = switch_action(f, key)
+        if command:
+            f.command(command, p)
+    for key in [(1,0),(0,1),(0,0),(2,0),(2,1),(4,1),(4,0),(3,1),(3,0)]:
+        click(key)
+        assert switch_action(f,key) == (None,True)
+    assert not f.hold and not f.running
+    click("START")
+    click((2,0))
+    assert f.running and f.mode=="ROD" and not f.hold
+    click("MAIS")
+    assert abs(f.request + 1.1952)<.0001
+    click("MENOS")
+    assert abs(f.request + 1.5)<.0001
+    click("STOP")
+    assert not f.running and f.armed
 
 
 def controls():
@@ -72,6 +93,7 @@ def check_display(s):
 
 
 if __name__ == "__main__":
+    console()
     controls()
     with emulator() as sock:
         time.sleep(.8)

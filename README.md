@@ -38,24 +38,39 @@ Se sua instalação usa o inicializador `py`, substitua `python3.12` por `py -3.
 
 ## Pouso com o Luminary
 
-1. Clique em **P66** no topo. Cada botão de cenário reinicia o emulador. O Eagle começa a 60 m, a −1,50 m/s, com o motor já regulado para o peso inicial.
+1. O simulador abre em **P66**. Cada botão de cenário no topo reinicia o emulador. O Eagle começa a 60 m, a −1,50 m/s, com o motor já regulado para o peso inicial.
 2. Clique em **V16 N60** e aguarde o DSKY. O atalho envia as sete teclas reais. R1 e R2 mostram as velocidades horizontal e vertical em décimos de pé/s, R3 a altitude em pés. Na partida, `−00049` significa −4,9 pés/s e `+00197` corresponde a 60 m.
 3. Pressione **Espaço**. Cada toque em **↑** soma 1 pé/s à velocidade vertical desejada, freando a descida. **↓** subtrai 1 pé/s e acelera a descida. Observe a meta, o valor confirmado pelo Luminary e o contador `RODCOMP`. A resposta é calculada uma vez por segundo. Uma meta positiva comanda subida.
-4. Em **HOLD**, use **← →** para inclinar até 25°. Soltar a tecla mantém a inclinação. Clique em **HOLD** para passar a **AUTO** e frear o deslocamento lateral. Para pousar suavemente, mantenha até 2 m/s na vertical, 1 m/s na horizontal e 10° de inclinação.
+4. Em **HOLD**, use **← →** para inclinar até 25°. Soltar a tecla mantém a inclinação. Clique em **MODE → AUTO** para frear o deslocamento lateral. Para pousar suavemente, mantenha até 2 m/s na vertical, 1 m/s na horizontal e 10° de inclinação.
 
 | Cenário | Condições e controle |
 | --- | --- |
 | P00 | Painel clássico, 180 m, modos LOCAL, MANUAL ou AGC direto. |
 | P63 | Frenagem local a partir de 1.350 m. Passa a P64 aos 280 m. |
 | P64 | Aproximação local. Passa ao treino P66 aos 60 m. |
-| P66 | Controle da velocidade vertical pelo Luminary. **ROD** volta a esse controle após pilotagem manual. |
+| P66 | Controle da velocidade vertical pelo Luminary. **THROTTLE → AUTO** volta a esse controle após pilotagem manual. |
 | P67 | Potência manual a partir de 35 m. Segure **↑ ↓** para variar o empuxo. |
 
-**Comandos do painel inferior:** `PGNS` alterna com uma reserva manual simplificada. `RADAR` habilita as medições de baixa escala e a correção de altitude. `STOP` corta o motor e transfere para manual. Desarmar também corta o motor. Para religar, arme, pressione `START` e selecione `ROD` se desejar. `ABORT` executa uma recuperação local com empuxo máximo até atingir +3 m/s, se houver combustível e altura suficientes. **F2** ou **NOVO VOO** recarrega o cenário escolhido inicialmente.
+### Lunar Module Control
+
+O painel à direita da animação fica ativo nos cenários de treino. A seleção atual aparece em dourado. Em P00, os controles clássicos ficam abaixo da animação.
+
+| Controle | Operação |
+| --- | --- |
+| GUIDANCE | **PGNS** habilita o controle pelo Luminary. **AGS** seleciona uma reserva manual simplificada. |
+| MODE | **AUTO** freia a deriva lateral. **HOLD** mantém a inclinação escolhida. |
+| THROTTLE | **MAN** permite ajustar a potência. Para voltar ao controle de descida, selecione **PGNS** e **AUTO** com o motor ligado. |
+| ENGINE | **ARM** permite ligar o motor. **OFF** desarma e corta o motor. |
+| LANDING RADAR | **ON** habilita a correção de altitude. **OFF** mantém a navegação inercial. |
+| RATE OF DESCENT | Em P66, **+1 FT/S** reduz a descida e **−1 FT/S** acelera a descida. |
+| ENGINE START / STOP | **ENGINE STOP** corta o motor e passa para manual. Para religar, selecione **ARM** e pressione **ENGINE START**. |
+| ABORT | Durante a descida, aplica empuxo máximo até atingir +3 m/s, se houver combustível e altura suficientes. |
+
+**F2** ou **NOVO VOO** recarrega o cenário escolhido inicialmente.
 
 ## Painel clássico (P00)
 
-1. Aguarde o DSKY iniciar. Os visores podem começar apagados. Clique em **VERB → 3 → 5 → ENTR** para testar as luzes e os dígitos.
+1. Clique em **P00** e aguarde o DSKY iniciar. Os visores podem começar apagados. Clique em **VERB → 3 → 5 → ENTR** para testar as luzes e os dígitos.
 2. Selecione **LOCAL** e pressione **Espaço**. Acompanhe a velocidade vertical e o combustível até o contato com o solo.
 3. Pressione **F2** para recomeçar. Experimente **MANUAL** e ajuste o empuxo com **↑** e **↓**. O simulador considera suave um pouso a até 2 m/s.
 

@@ -233,7 +233,6 @@ class Flight:
             return
         self.phase = phase
         self.mode = {"P66":"ROD","P67":"MANUAL"}.get(phase,"LOCAL")
-        self.hold = phase in ("P66","P67")
         self.manual = self.power
         self.request = -1.5
         self.sync(panel)
@@ -381,7 +380,7 @@ class Flight:
         return output + self.flush()
 
 
-W, H = 1240, 936
+W, H = 1660, 806
 WHITE, MUTED, GREEN, GOLD = "#e6e9e7", "#95a7b3", "#82ffc1", "#ffbe62"
 INK, EDGE = "#10161d", "#38434f"
 box, line, poly, circle = pg.draw.rect, pg.draw.line, pg.draw.polygon, pg.draw.circle
@@ -518,47 +517,87 @@ def eagle(s, x, y, power, t):
 
 CONTROLS = {name: pg.Rect(554+134*i, 660, 123, 44)
             for i,name in enumerate(("LOCAL", "MANUAL", "AGC", "INICIAR", "NOVO VOO"))}
-TRAINING = {name: pg.Rect(554+134*i, 660, 123, 44)
-            for i,name in enumerate(("ROD", "MANUAL", "RADAR", "INICIAR", "NOVO VOO"))}
-SCENE_KEYS = {name:pg.Rect(384+i*87,15,79,37) for i,name in enumerate(SCENARIOS)}
-SWITCHES = {name:pg.Rect(40+i*130,819,119,42)
-            for i,name in enumerate(("PGNS","HOLD","ARM","START","STOP","MENOS","MAIS","ABORT","MONITOR"))}
+TRAINING = {name: pg.Rect(554+224*i, 660, 212, 44)
+            for i,name in enumerate(("MONITOR", "INICIAR", "NOVO VOO"))}
+SCENE_KEYS = {name:pg.Rect(554+i*134,15,123,39) for i,name in enumerate(SCENARIOS)}
+ROWS = (("GUIDANCE", "PGNS", "AGS", "PGNS"),
+        ("MODE", "AUTO", "HOLD", "HOLD"),
+        ("THROTTLE", "AUTO", "MAN", None),
+        ("ENGINE", "ARM", "OFF", "ARM"),
+        ("LANDING RADAR", "ON", "OFF", "RADAR"))
+SWITCHES = {(i,j):pg.Rect(1410+j*104,143+i*56,96,40)
+            for i in range(len(ROWS)) for j in range(2)}
+SWITCHES.update({"MAIS":pg.Rect(1347,465,184,41),"MENOS":pg.Rect(1347,518,184,41),
+                 "START":pg.Rect(1267,591,166,46),"STOP":pg.Rect(1445,591,166,46),
+                 "ABORT":pg.Rect(1347,661,184,47)})
 
 
-def draw_console(s, f, p):
+def switch_action(f, key):
+    """Comando e seleção atual. Clicar na posição já selecionada mantém o estado."""
+    if f.phase=="P00":
+        return None, False
+    available = f.state in ("PRONTO","DESCIDA")
+    if isinstance(key,tuple):
+        i,j = key
+        selected = (f.pgns,not f.hold,f.mode!="MANUAL",f.armed,f.radar)[i] == (j==0)
+        action = ROWS[i][3]
+        if i==2:
+            action = "MANUAL" if j else "ROD"
+            if not j and not (f.running and f.pgns):
+                available = False
+        return (action if available and not selected else None), selected
+    enabled = {"MAIS":f.mode=="ROD","MENOS":f.mode=="ROD",
+               "START":f.armed and not f.running and f.fuel>0,
+               "STOP":f.running,"ABORT":f.state=="DESCIDA"}[key]
+    return (key if available and enabled else None),False
+
+
+def draw_console(s, f):
     for name,r in SCENE_KEYS.items():
         button(s,r,name,name==f.phase)
-    box(s,"#1a242d",(24,755,1192,161),border_radius=10)
-    if f.phase=="P00":
-        text(s,"CENÁRIOS DE TREINO   /   Selecione uma fase no topo para reiniciar", (620,790),20,GOLD)
-        text(s,"P63   Frenagem local      •      P64   Aproximação local      •      P66   Luminary / ROD      •      P67   Manual",
-             (620,839),18)
-        text(s,"P00 mantém o simulador clássico. No treino, o número da fase é independente do PROG do DSKY.",
-             (620,879),16,MUTED)
-        return
-    text(s,"CONTROLE DO EAGLE",(40,785),17,GOLD,"midleft")
-    text(s,f"INCLINAÇÃO  {f.angle:+.1f}°      V. LATERAL  {f.vx:+.2f} m/s      X  {f.x:+.1f} m",
-         (620,785),17,WHITE,mono=True)
-    lr = f"LR  {f.h/math.cos(math.radians(f.angle)):.1f} m" if f.radar else "LR  OFF"
-    text(s,lr,(1192,785),17,GREEN if f.radar else MUTED,"midright",True)
-    labels={"PGNS":"PGNS" if f.pgns else "RESERVA","HOLD":"HOLD" if f.hold else "AUTO",
-            "ARM":"ARMADO" if f.armed else "SEGURO","START":"MOTOR ON" if f.running else "START",
-            "MENOS":"↓  −1 ft/s","MAIS":"↑  +1 ft/s","MONITOR":"V16 N60"}
-    for name,r in SWITCHES.items():
-        on={"PGNS":f.pgns,"HOLD":f.hold,"ARM":f.armed,"START":f.running}.get(name,False)
-        button(s,r,labels.get(name,name),on)
-        if name=="ABORT":
-            box(s,"#e7826e",r,2,5)
+    box(s,"#515e69",(1242,83,394,650),border_radius=14)
+    box(s,"#79838a",(1242,83,394,650),2,14)
+    for x in (1260,1618):
+        for y in (102,714):
+            circle(s,"#28313a",(x,y),7)
+            line(s,"#85919a",(x-3,y+3),(x+3,y-3),2)
+    text(s,"LUNAR MODULE CONTROL",(1439,107),18)
+    box(s,"#202b34",(1257,130,364,286),border_radius=7)
+    for i,(title,*_) in enumerate(ROWS):
+        text(s,title,(1270,163+i*56),15,WHITE,"midleft")
+    text(s,"RATE OF DESCENT",(1439,441),16)
+    line(s,"#8997a2",(1267,576),(1611,576))
+    labels={"MAIS":"+1 FT/S","MENOS":"-1 FT/S","START":"ENGINE START",
+            "STOP":"ENGINE STOP","ABORT":"ABORT"}
+    for key,r in SWITCHES.items():
+        action,on=switch_action(f,key)
+        label=ROWS[key[0]][1+key[1]] if isinstance(key,tuple) else labels[key]
+        if key=="ABORT":
+            box(s,"#c94d40" if action else "#763d39",r,border_radius=5)
+            box(s,"#ff9a85" if action else "#98615a",r,2,5)
+            text(s,label,r.center,17,WHITE if action else "#dac0bc")
+        elif action or on:
+            button(s,r,label,on)
+        else:
+            box(s,"#29343e",r,border_radius=5)
+            text(s,label,r.center,14,MUTED)
+    line(s,EDGE,(24,750),(W-24,750))
     hint = "← →  inclinar em HOLD    •    AUTO freia o movimento lateral    •    V16 N60 monitora o pouso no DSKY"
+    if f.phase=="P00":
+        hint="P00  /  Painel clássico    •    Selecione P63, P64, P66 ou P67 no topo para ativar o LUNAR MODULE CONTROL."
+    else:
+        lr = f"LR {f.h/math.cos(math.radians(f.angle)):.1f} m" if f.radar else "LR OFF"
+        text(s,f"{f.angle:+.1f}°   VX {f.vx:+.2f} m/s   X {f.x:+.1f} m   {lr}",
+             (W-24,776),16,GREEN,"midright",True)
     if f.state=="FALHA P66":
         hint="Sem resposta do módulo P66. Recompile com bash build.sh e reinicie o simulador."
     elif f.state not in ("DESCIDA","PRONTO"):
         hint="F2 reinicia o cenário   •   Pouso: até 2 m/s na vertical, 1 m/s na lateral e 10° de inclinação"
     elif not f.running:
-        hint="Motor desligado. Selecione ARMADO, pressione START e escolha ROD para voltar ao controle do Luminary."
+        hint="Motor desligado. Selecione ARM, pressione ENGINE START e escolha THROTTLE AUTO para voltar ao Luminary."
     elif not f.pgns:
-        hint="Reserva manual simplificada   •   Selecione PGNS para reativar o controle ROD"
-    text(s,hint,(620,892),16,MUTED)
+        hint="AGS: reserva manual simplificada   •   Selecione PGNS e THROTTLE AUTO para voltar ao Luminary."
+    text(s,hint,(24,776),16,MUTED,"midleft")
 
 
 def draw_flight(s, sky, f, p, t):
@@ -603,7 +642,7 @@ def draw_flight(s, sky, f, p, t):
     text(s,status,(1214,639),16,GREEN,"midright",True)
     for name,r in (CONTROLS if f.phase=="P00" else TRAINING).items():
         label = "EM VOO" if f.state=="DESCIDA" else "FIM" if f.state!="PRONTO" else name
-        button(s,r,label if name=="INICIAR" else name,name==f.mode or (name=="RADAR" and f.radar))
+        button(s,r,{"INICIAR":label,"MONITOR":"V16 N60"}.get(name,name),name==f.mode)
     actual = f"{p.rod:+.2f}" if p.rod is not None else "..."
     hint = {"LOCAL":"Piloto automático local   •   Espaço inicia   •   F2 reinicia o voo e o AGC",
              "MANUAL":f"Setas ↑ ↓ ajustam a potência: {f.manual:.0%}   •   Pouso seguro até 2 m/s",
@@ -611,7 +650,7 @@ def draw_flight(s, sky, f, p, t):
              "RESGATE":"Aborto de treino   •   Empuxo máximo até recuperar a subida",
              "AGC":"Somente comandos do Luminary   •   Sem ignição, o Eagle cai em queda livre"}[f.mode]
     text(s,hint,(884,729),15,MUTED)
-    draw_console(s,f,p)
+    draw_console(s,f)
 
 
 def viewport():
@@ -657,6 +696,8 @@ def run(s, sky, sock, scenario="P00"):
                 controls = CONTROLS if flight.phase=="P00" else {**TRAINING, **SWITCHES}
                 pos = logical(event.pos)
                 key = next((k for k,r in {**BUTTONS, **controls, **SCENE_KEYS}.items() if r.collidepoint(pos)), "")
+                if key in SWITCHES:
+                    key,_ = switch_action(flight,key)
             else:
                 if event.key == pg.K_ESCAPE:
                     return False
@@ -691,9 +732,9 @@ def run(s, sky, sock, scenario="P00"):
         s.fill(INK)
         text(s,"APOLLO 11", (26,35), 28, WHITE, "midleft")
         text(s,"LM-5   /   EAGLE", (210,37), 17, GOLD, "midleft", True)
-        circle(s,GREEN,(877,37),5)
-        text(s,"yaAGC   •   TCP 19697   /   LUMINARY 099", (1214,37),15,GREEN,"midright",True)
-        line(s,EDGE,(24,66),(1215,66))
+        circle(s,GREEN,(1299,37),5)
+        text(s,"yaAGC   •   TCP 19697   /   LUMINARY 099", (W-24,37),15,GREEN,"midright",True)
+        line(s,EDGE,(24,66),(W-24,66))
         draw_panel(s, panel, held.values())
         draw_flight(s, sky, flight, panel, pg.time.get_ticks()/1000)
         window = pg.display.get_surface()
@@ -713,7 +754,7 @@ def main():
         s = pg.Surface((W,H))
         pg.display.set_caption("Apollo 11  |  Eagle • Luminary 099")
         sky = landscape()
-        scenario="P00"
+        scenario="P66"
         while scenario:
             with emulator() as sock:
                 scenario=run(s, sky, sock, scenario)
