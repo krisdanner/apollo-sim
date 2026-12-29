@@ -2,13 +2,15 @@
 
 Opere o DSKY e pilote o Eagle em uma simulação 2D para Windows. No treino **P66**, as rotinas do **Luminary 099** executadas pelo **yaAGC** calculam a variação do empuxo. O simulador fornece os sensores, a dinâmica do veículo e as condições iniciais.
 
-**[Manual de operação em PDF](docs/manual-de-operacao.pdf)** · Instalação, DSKY, pilotagem, treino P66 e diagnóstico.
+**[Manual de operação em PDF](docs/manual-de-operacao.pdf)** · Instalação, DSKY, pilotagem, treino P66 (p. 5), AGC direto (p. 6) e diagnóstico (p. 7).
+
+**Para pousar com o Luminary**, use o cenário **P66** que aparece ao abrir o simulador. Clique em **V16 N60** para monitorar a descida e pressione **Espaço**. Se você selecionou **P00 → AGC** e o Eagle está em queda livre, [veja por que o motor permanece desligado](#queda-livre-no-agc-direto).
 
 ![Painel DSKY e instrumentos da descida do Eagle](painel.png)
 
 ## Instalação
 
-**Atualização de versões anteriores:** feche o simulador e execute novamente `bash build.sh` no terminal UCRT64, dentro da pasta do projeto. A seleção pelo DSKY e o treino P66 dependem da extensão do yaAGC.
+**Atualização de uma cópia clonada:** feche o simulador, abra o MSYS2 UCRT64 na pasta `apollo-sim` e execute `git pull --ff-only`. Após a atualização, execute `bash build.sh` para recompilar o yaAGC com o suporte a P66 e à seleção pelo DSKY.
 
 Ambiente testado: Windows x64, Python 3.12, Pygame 2.6.1 e [MSYS2 UCRT64](https://www.msys2.org/). Instale o [Python 3.12](https://www.python.org/downloads/windows/) e o MSYS2 antes de começar.
 
@@ -88,9 +90,19 @@ O painel à direita da animação fica ativo nos cenários de treino. A seleçã
 
 O DSKY aceita cliques e atalhos: `V` VERB, `N` NOUN, `C` CLR, `P` PRO, `K` KEY REL, `R` RSET, `Enter` ENTR, números e sinais. Mantenha `P` pressionado para segurar PRO. **Esc** encerra a aplicação.
 
-## Integração e limites
+## Queda livre no AGC direto
 
-O modo **AGC direto em P00** começa com o computador recém-inicializado. Sem uma sequência de ignição, o Eagle cai em queda livre. Para experimentar a malha de controle do Luminary, escolha **P66** no topo.
+Em **P00 → AGC**, o Eagle só recebe empuxo quando o computador comanda a ignição. Ao iniciar, o [Luminary 099 manda desligar o motor e zera `THRUST`](https://github.com/virtualagc/virtualagc/blob/dc35db46d8a36929679067a36a90b3b125bf47c3/Luminary099/FRESH_START_AND_RESTART.agc#L74-L78). O cenário P00 começa a 180 m, com velocidade vertical de −6 m/s, sem o estado de missão necessário para uma queima automática. **Espaço** inicia a simulação física. Enquanto aparecerem `AGC MOTOR OFF` e `EMPUXO 0%`, a gravidade lunar aumenta a velocidade de queda em 1,62 m/s a cada segundo.
+
+| Objetivo | Como proceder |
+| --- | --- |
+| Continuar o voo em P00 | Se ainda houver altitude para frear, clique em **LOCAL**. A troca mantém a posição e a velocidade atuais. |
+| Iniciar um treino de pouso com o Luminary | Clique em **P66** no topo ou, em **TREINO**, use `VERB 3 7 ENTR 6 6 ENTR`. Isso reinicia o voo a 60 m com o motor ligado. |
+| Observar os comandos originais do computador | Em **P00**, pressione **F3** até aparecer **ROM**. A tecla muda a interpretação de `V37`; a seleção do motor continua nos botões **LOCAL**, **MANUAL** e **AGC**. |
+
+Em **LOCAL** ou **MANUAL**, `AGC MOTOR OFF` informa o estado do comando do computador. Confira **EMPUXO** para saber a potência aplicada à nave. `V16 N60` exibe dados; `V99` é uma solicitação de autorização apresentada pelo Luminary durante uma sequência de ignição. Nenhum dos dois inicia uma queima por conta própria.
+
+## Integração e limites
 
 Os botões Pxx identificam **cenários didáticos**. Quando o computador deixa `PROG` em branco, o indicador dourado `SIM` identifica o número do cenário exibido ali pelo simulador. Uma indicação da ROM tem prioridade. Durante o treino, o simulador envia dados ao espaço de memória dos NOUNs 60, 63, 66 e 67. Evite iniciar outros programas de missão nesse contexto, pois eles podem reutilizar esses endereços.
 
